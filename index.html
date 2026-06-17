@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>作业打卡</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'> </text></svg>">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- 头部 -->
+        <header class="header">
+            <h1>  作业打卡</h1>
+            <p class="subtitle">本地存储 · 隐私安全</p>
+        </header>
+
+        <!-- 主内容 -->
+        <main class="main">
+            <!-- 每日打卡页 -->
+            <section id="page-daily" class="page">
+                <!-- 日期选择 -->
+                <div class="daily-top">
+                    <button class="daily-arrow" onclick="dailyPrev()">‹</button>
+                    <div class="daily-date" id="daily-date" onclick="dailyPickDate()"></div>
+                    <button class="daily-arrow" onclick="dailyNext()">›</button>
+                    <button class="daily-today" onclick="dailyToday()">今天</button>
+                </div>
+
+                <!-- 操作 -->
+                <div class="daily-btns">
+                    <button class="btn btn-primary" onclick="dailyAddTask()">+ 添加任务</button>
+                    <button class="btn btn-outline" onclick="dailyAutoFill()">自动填充</button>
+                </div>
+
+                <!-- 任务列表 -->
+                <div id="daily-list" class="daily-list"></div>
+            </section>
+
+            <!-- 首页 -->
+            <section id="page-home" class="page">
+                <div class="stats-grid">
+                    <div class="stat-card primary">
+                        <div class="stat-num" id="stat-total">0</div>
+                        <div class="stat-label">总作业</div>
+                    </div>
+                    <div class="stat-card success">
+                        <div class="stat-num" id="stat-done">0</div>
+                        <div class="stat-label">已完成</div>
+                    </div>
+                    <div class="stat-card warning">
+                        <div class="stat-num" id="stat-pending">0</div>
+                        <div class="stat-label">待完成</div>
+                    </div>
+                    <div class="stat-card info">
+                        <div class="stat-num" id="stat-rate">0%</div>
+                        <div class="stat-label">完成率</div>
+                    </div>
+                </div>
+
+                <div class="filter-bar">
+                    <button class="filter-btn active" data-filter="">全部</button>
+                    <button class="filter-btn" data-filter="pending">待完成</button>
+                    <button class="filter-btn" data-filter="done">已完成</button>
+                    <button class="filter-btn" data-filter="image">  童谣</button>
+                    <button class="filter-btn" data-filter="pdf">  分级绘本</button>
+                    <button class="filter-btn" data-filter="audio">  音频</button>
+                    <button class="filter-btn" data-filter="video">  视频</button>
+                    <button class="filter-btn" data-filter="poetry">  古诗</button>
+                    <button class="filter-btn" data-filter="review">  复习</button>
+                    <div class="search-box">
+                        <input type="text" id="search-input" placeholder="搜索作业..." oninput="handleSearch(this.value)">
+                        <span class="search-icon"> ️</span>
+                    </div>
+                    <button class="filter-btn" id="btn-select-mode" onclick="toggleSelectMode()">多选</button>
+                </div>
+
+                <!-- 批量删除栏 -->
+                <div id="batch-bar" class="batch-bar" style="display:none">
+                    <label class="batch-select-all">
+                        <input type="checkbox" id="select-all" onchange="toggleSelectAll()"> 全选
+                    </label>
+                    <span id="selected-count">已选 0 项</span>
+                    <button class="btn btn-danger btn-sm" onclick="batchDelete()">删除</button>
+                    <button class="btn btn-primary btn-sm" onclick="openBatchMoveModal()">移动到</button>
+                    <button class="btn btn-outline btn-sm" onclick="batchAddToReview()">加入复习</button>
+                    <button class="btn btn-secondary btn-sm" onclick="toggleSelectMode()">取消</button>
+                </div>
+
+                <div id="homework-list" class="homework-list"></div>
+            </section>
+
+            <!-- 导入页 -->
+            <section id="page-import" class="page">
+                <div class="import-section">
+                    <!-- 推荐方案 -->
+                    <div class="import-card highlight">
+                        <div class="import-icon">✨</div>
+                        <h3>推荐：拖入文件/文件夹导入</h3>
+                        <p>支持拖入文件，或选择包含图片/PDF的文件夹</p>
+                        <div id="drop-zone" class="drop-zone">
+                            <input type="file" id="file-input" accept=".txt,.html,.htm,.json,.mp3,.wav,.m4a,.aac,.ogg,.wma,.jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.mp4,.avi,.mov,.mkv,.webm" hidden multiple>
+                            <input type="file" id="folder-input" webkitdirectory hidden>
+                            <div class="drop-content">
+                                <span class="drop-icon"> </span>
+                                <span>拖拽文件或文件夹到这里</span>
+                                <span class="drop-or">或</span>
+                                <div class="btn-group">
+                                    <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">选择文件</button>
+                                    <button class="btn btn-secondary" onclick="document.getElementById('folder-input').click()">选择文件夹</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="import-progress" class="import-progress" style="display:none">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progress-fill"></div>
+                            </div>
+                            <div class="progress-text" id="progress-text">准备中...</div>
+                        </div>
+                        <div id="import-result" class="import-result"></div>
+                        <div class="help-text">
+                            <strong>支持的文件类型：</strong><br>
+                            • .txt - 微信导出的文本文件<br>
+                            • .html / .htm - 网页格式聊天记录<br>
+                            • .json - 之前导出的备份文件<br>
+                            • 图片文件 (.jpg/.png) - 作业图片<br>
+                            • .pdf - 作业PDF文件<br>
+                            • 音频文件 (.mp3/.wav/.m4a) - 作业音频<br>
+                            • 视频文件 (.mp4/.avi/.mov) - 作业视频<br><br>
+                            <strong>如何导出微信完整聊天记录：</strong><br>
+                            1. 打开微信电脑版，进入群聊<br>
+                            2. 点击右上角 <strong>...</strong> → <strong>聊天记录</strong><br>
+                            3. 点击 <strong>导出</strong> → 选择 <strong>包含图片和文件</strong><br>
+                            4. 选择保存位置，等待导出完成<br>
+                            5. <strong>选择导出的整个文件夹</strong>导入<br><br>
+                            <strong>导出文件夹结构示例：</strong><br>
+                            <code>chat_record/</code><br>
+                            <code>├── 聊天记录.txt</code><br>
+                            <code>├── 图片/</code><br>
+                            <code>│   ├── img_001.jpg</code><br>
+                            <code>│   └── img_002.png</code><br>
+                            <code>└── 文件/</code><br>
+                            <code>    └── 作业.pdf</code>
+                        </div>
+                    </div>
+
+                    <!-- 快速导入PDF -->
+                    <div class="import-card">
+                        <div class="import-icon"> </div>
+                        <h3>快速导入PDF</h3>
+                        <p>选择PDF文件，自动创建打卡作业</p>
+                        <input type="file" id="pdf-input" accept=".pdf" hidden multiple>
+                        <button class="btn btn-primary btn-block" onclick="document.getElementById('pdf-input').click()">选择PDF文件</button>
+                        <div class="progress-text" id="pdf-import-info"></div>
+                    </div>
+
+                    <!-- 批量粘贴 -->
+                    <div class="import-card">
+                        <div class="import-icon"> </div>
+                        <h3>批量粘贴（含图片）</h3>
+                        <p>适合少量记录，支持图片</p>
+                        <div id="paste-area" class="paste-area" contenteditable="true"
+                             placeholder="粘贴聊天记录（支持文本+图片）..."></div>
+                        <div id="paste-preview" class="paste-preview"></div>
+                        <button class="btn btn-primary btn-block" onclick="importFromRichPaste()">识别并导入</button>
+                        <div class="progress-text" id="paste-progress"></div>
+                    </div>
+
+                    <!-- 导出 -->
+                    <div class="import-card">
+                        <div class="import-icon"> </div>
+                        <h3>导出完整备份</h3>
+                        <p>导出JSON文件，包含所有作业和媒体数据</p>
+                        <button class="btn btn-outline btn-block" onclick="exportJSON()">导出备份</button>
+                        <div class="help-text">建议定期备份，防止数据丢失</div>
+                    </div>
+
+                    <!-- 导入备份 -->
+                    <div class="import-card">
+                        <div class="import-icon"> </div>
+                        <h3>导入备份</h3>
+                        <p>从之前导出的备份文件恢复数据</p>
+                        <input type="file" id="backup-input" accept=".json" hidden onchange="handleBackupImport(event)">
+                        <button class="btn btn-primary btn-block" onclick="document.getElementById('backup-input').click()">选择备份文件</button>
+                        <div class="progress-text" id="backup-import-info"></div>
+                    </div>
+
+                    <!-- 清空数据 -->
+                    <div class="import-card" style="border: 1px solid #fca5a5;">
+                        <div class="import-icon"> ️</div>
+                        <h3>清空数据</h3>
+                        <p>一键删除所有导入的作业数据</p>
+                        <button class="btn btn-danger btn-block" onclick="clearAllData()">清空全部数据</button>
+                        <div class="help-text" style="color: #991b1b;">
+                            ⚠️ 此操作不可恢复，建议先导出备份
+                        </div>
+                    </div>
+
+                    <!-- 百度网盘 -->
+                    <div class="import-card" id="baidu-card">
+                        <div class="import-icon">☁️</div>
+                        <h3>百度网盘</h3>
+                        <p>从百度网盘搜索、浏览并下载文件</p>
+                        <div id="baidu-login-section">
+                            <button class="btn btn-primary btn-block" onclick="baiduLogin()">登录百度网盘</button>
+                            <div class="help-text">需要授权后才能访问网盘文件</div>
+                        </div>
+                        <div id="baidu-search-section" style="display:none">
+                            <div style="display:flex;gap:8px;margin-bottom:12px">
+                                <input type="text" id="baidu-search-input" placeholder="搜索网盘文件..." style="flex:1;padding:10px;border:1px solid #d2d2d7;border-radius:8px;font-size:14px">
+                                <button class="btn btn-primary" style="width:auto;padding:10px 16px" onclick="baiduSearch()">搜索</button>
+                            </div>
+                            <div id="baidu-status" style="font-size:13px;color:#86868b;margin-bottom:8px"></div>
+                            <div id="baidu-file-list" style="max-height:400px;overflow-y:auto"></div>
+                            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+                                <button class="btn btn-outline" style="flex:1" onclick="baiduRefresh()">刷新</button>
+                                <button class="btn btn-success" style="flex:1" onclick="baiduImportFolder()">  导入整个文件夹</button>
+                                <button class="btn btn-secondary" style="flex:1" onclick="baiduLogout()">退出</button>
+                            </div>
+                            <div id="baidu-import-progress" style="display:none;margin-top:12px">
+                                <div class="progress-bar"><div class="progress-fill" id="baidu-progress-fill"></div></div>
+                                <div class="progress-text" id="baidu-progress-text"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- 统计页 -->
+            <section id="page-stats" class="page">
+                <div class="stats-section">
+                    <h3>本周统计</h3>
+                    <div class="stats-row">
+                        <div class="stats-item">
+                            <span class="stats-label">完成作业</span>
+                            <span class="stats-value" id="week-done">0</span>
+                        </div>
+                        <div class="stats-item">
+                            <span class="stats-label">完成率</span>
+                            <span class="stats-value" id="week-rate">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-section">
+                    <h3>数据洞察</h3>
+                    <div id="insights-list"></div>
+                </div>
+            </section>
+
+            <!-- 复习列表页 -->
+            <section id="page-review" class="page">
+                <div class="review-header">
+                    <h3>复习列表</h3>
+                    <div class="review-summary-grid">
+                        <div class="stat-card primary">
+                            <div class="stat-num" id="review-stat-total">0</div>
+                            <div class="stat-label">总复习项</div>
+                        </div>
+                        <div class="stat-card warning">
+                            <div class="stat-num" id="review-stat-due">0</div>
+                            <div class="stat-label">待复习</div>
+                        </div>
+                        <div class="stat-card success">
+                            <div class="stat-num" id="review-stat-done">0</div>
+                            <div class="stat-label">已复习</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="filter-bar">
+                    <button class="filter-btn review-filter active" data-review-filter="">全部</button>
+                    <button class="filter-btn review-filter" data-review-filter="due">待复习</button>
+                    <button class="filter-btn review-filter" data-review-filter="upcoming">已安排</button>
+                </div>
+                <div id="review-list" class="homework-list"></div>
+            </section>
+
+            <!-- 播放列表页 -->
+            <section id="page-playlist" class="page">
+                <div class="review-header">
+                    <h3>熏听播放</h3>
+                    <div class="review-summary-grid">
+                        <div class="stat-card primary">
+                            <div class="stat-num" id="playlist-stat-total">0</div>
+                            <div class="stat-label">总曲目</div>
+                        </div>
+                        <div class="stat-card success">
+                            <div class="stat-num" id="playlist-stat-duration">0:00</div>
+                            <div class="stat-label">总时长</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div style="display:flex;gap:8px;margin:12px 0">
+                    <button class="btn btn-primary" style="flex:1" onclick="playlistLoadDaily()">  加载今日音频</button>
+                    <button class="btn btn-outline" style="flex:1" onclick="playlistClear()">清空列表</button>
+                </div>
+
+                <!-- 播放器控制区 -->
+                <div id="playlist-player" class="card" style="display:none">
+                    <div class="playlist-now-playing">
+                        <div class="playlist-now-title" id="playlist-now-title">未在播放</div>
+                        <div class="playlist-now-meta" id="playlist-now-meta"></div>
+                    </div>
+                    <audio id="playlist-audio" controls style="width:100%;margin:8px 0"></audio>
+                    <div class="playlist-controls">
+                        <button class="playlist-ctrl-btn" onclick="playlistPrev()">⏮</button>
+                        <button class="playlist-ctrl-btn playlist-play-btn" id="playlist-play-btn" onclick="playlistTogglePlay()">▶</button>
+                        <button class="playlist-ctrl-btn" onclick="playlistNext()">⏭</button>
+                        <div class="playlist-mode-btn" id="playlist-mode-btn" onclick="playlistCycleMode()" title="播放模式"> </div>
+                        <div class="playlist-mode-text" id="playlist-mode-text">顺序播放</div>
+                    </div>
+                </div>
+
+                <div id="playlist-list" class="homework-list"></div>
+            </section>
+        </main>
+
+        <!-- 底部导航 -->
+        <nav class="bottom-nav">
+            <button class="nav-btn active" data-page="daily">
+                <span class="nav-icon"> </span>
+                <span class="nav-text">打卡</span>
+            </button>
+            <button class="nav-btn" data-page="home">
+                <span class="nav-icon"> </span>
+                <span class="nav-text">作业</span>
+            </button>
+            <button class="nav-btn" data-page="import">
+                <span class="nav-icon"> </span>
+                <span class="nav-text">导入</span>
+            </button>
+            <button class="nav-btn" data-page="playlist">
+                <span class="nav-icon"> </span>
+                <span class="nav-text">播放</span>
+            </button>
+            <button class="nav-btn" data-page="stats">
+                <span class="nav-icon"> </span>
+                <span class="nav-text">统计</span>
+            </button>
+        </nav>
+
+        <!-- 悬浮按钮菜单 -->
+        <div id="fab-menu" class="fab-menu" style="display:none">
+            <button class="fab-menu-item" onclick="document.getElementById('fab-menu').style.display='none';document.getElementById('fab-file-input').click()">
+                <span> </span> 选择文件
+            </button>
+            <button class="fab-menu-item" onclick="openAudioExtractModal()">
+                <span> </span> 从录屏提取音频
+            </button>
+        </div>
+        <input type="file" id="fab-file-input" accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.mp3,.wav,.m4a,.aac,.ogg,.wma,.mp4,.avi,.mov,.mkv,.webm" hidden multiple onchange="handleFabFileSelect(event)">
+        <button class="fab" onclick="toggleFabMenu()">+</button>
+
+        <!-- 打卡弹窗 -->
+        <div id="modal-checkin" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>打卡</h3>
+                    <button class="modal-close" onclick="closeModal('checkin')">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>作业</label>
+                        <input type="text" id="checkin-title" readonly>
+                    </div>
+                    <div id="checkin-images" class="checkin-images"></div>
+                    <div id="checkin-pdfs" class="checkin-pdfs"></div>
+                    <div id="checkin-audios" class="checkin-audios"></div>
+                    <div class="form-group">
+                        <label>备注（可选）</label>
+                        <textarea id="checkin-notes" placeholder="例如：已完成"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="closeModal('checkin')">取消</button>
+                    <button class="btn btn-primary" onclick="doCheckin()">确认打卡</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 移动分类弹窗 -->
+        <div id="modal-move" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>移动到分类</h3>
+                    <button class="modal-close" onclick="closeModal('move')">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>作业</label>
+                        <input type="text" id="move-title" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>选择分类</label>
+                        <div class="category-list">
+                            <button class="category-btn" data-category="image" onclick="moveToCategory('image')">  童谣</button>
+                            <button class="category-btn" data-category="pdf" onclick="moveToCategory('pdf')">  分级绘本</button>
+                            <button class="category-btn" data-category="audio" onclick="moveToCategory('audio')">  音频</button>
+                            <button class="category-btn" data-category="video" onclick="moveToCategory('video')">  视频</button>
+                            <button class="category-btn" data-category="poetry" onclick="moveToCategory('poetry')">  古诗</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="closeModal('move')">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 批量移动弹窗 -->
+        <div id="modal-batch-move" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>移动到分类</h3>
+                    <button class="modal-close" onclick="closeModal('batch-move')">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>已选 <span id="batch-move-count">0</span> 个作业</label>
+                    </div>
+                    <div class="form-group">
+                        <label>选择目标分类</label>
+                        <div class="category-list">
+                            <button class="category-btn" data-category="image" onclick="batchMoveToCategory('image')">  童谣</button>
+                            <button class="category-btn" data-category="pdf" onclick="batchMoveToCategory('pdf')">  分级绘本</button>
+                            <button class="category-btn" data-category="audio" onclick="batchMoveToCategory('audio')">  音频</button>
+                            <button class="category-btn" data-category="video" onclick="batchMoveToCategory('video')">  视频</button>
+                            <button class="category-btn" data-category="poetry" onclick="batchMoveToCategory('poetry')">  古诗</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="closeModal('batch-move')">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加文件弹窗 -->
+        <div id="modal-addfiles" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>添加作业</h3>
+                    <button class="modal-close" onclick="closeModal('addfiles')">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>作业</label>
+                        <input type="text" id="addfiles-title" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>选择要添加的文件</label>
+                        <input type="file" id="addfiles-input" accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.mp3,.wav,.m4a,.aac,.ogg,.wma,.mp4,.avi,.mov,.mkv,.webm" hidden multiple>
+                        <button class="btn btn-primary btn-block" onclick="document.getElementById('addfiles-input').click()">选择文件</button>
+                        <div class="help-text">支持图片、PDF、音频、视频文件</div>
+                    </div>
+                    <div class="form-group">
+                        <label>或从录屏提取音频</label>
+                        <button class="btn btn-outline btn-block" onclick="openAudioExtractModal('addfiles')">  从视频提取音频</button>
+                        <div class="help-text">支持 iPad 录屏文件，自动提取音频轨</div>
+                    </div>
+                    <div id="addfiles-list" class="addfiles-list"></div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="closeModal('addfiles')">取消</button>
+                    <button class="btn btn-primary" onclick="confirmAddFiles()">确认添加</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 音频提取弹窗 -->
+        <div id="modal-audio-extract" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>  从视频提取音频</h3>
+                    <button class="modal-close" onclick="closeAudioExtractModal()">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>选择录屏视频文件</label>
+                        <input type="file" id="audio-extract-input" accept=".mp4,.mov,.webm,.m4v,.avi" hidden onchange="handleAudioExtractFile(event)">
+                        <button class="btn btn-primary btn-block" onclick="document.getElementById('audio-extract-input').click()" id="audio-extract-select-btn">选择视频文件</button>
+                        <div class="help-text">支持 iPad 录屏文件（mp4/mov），自动提取音频轨</div>
+                    </div>
+                    <div id="audio-extract-info" style="display:none">
+                        <div class="audio-extract-file">
+                            <span id="audio-extract-filename"></span>
+                            <span id="audio-extract-filesize" class="help-text"></span>
+                        </div>
+                    </div>
+                    <div id="audio-extract-progress" style="display:none">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="audio-extract-progress-fill"></div>
+                        </div>
+                        <div class="progress-text" id="audio-extract-progress-text">准备中...</div>
+                    </div>
+                    <div id="audio-extract-preview" style="display:none">
+                        <label>提取结果预览</label>
+                        <audio id="audio-extract-player" controls></audio>
+                        <div class="help-text" id="audio-extract-result-info"></div>
+                        <div id="audio-trim-section" style="display:none">
+                            <div class="trim-controls">
+                                <div class="trim-row">
+                                    <label>开始</label>
+                                    <input type="range" id="trim-start" min="0" max="100" value="0" step="0.1" oninput="onTrimStartChange(this.value)">
+                                    <input type="text" id="trim-start-text" value="0:00" class="trim-time-input" onchange="onTrimStartTextChange(this.value)">
+                                </div>
+                                <div class="trim-row">
+                                    <label>结束</label>
+                                    <input type="range" id="trim-end" min="0" max="100" value="100" step="0.1" oninput="onTrimEndChange(this.value)">
+                                    <input type="text" id="trim-end-text" value="0:00" class="trim-time-input" onchange="onTrimEndTextChange(this.value)">
+                                </div>
+                                <div class="trim-duration" id="trim-duration-text">时长: 0:00</div>
+                                <button class="btn btn-outline btn-block btn-sm" onclick="previewTrimmedAudio()">▶ 试听裁剪</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="closeAudioExtractModal()">取消</button>
+                    <button class="btn btn-primary" id="audio-extract-btn" onclick="startAudioExtract()" disabled>提取音频</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 复习模态 -->
+        <div id="modal-review" class="modal">
+            <div class="modal-content review-modal">
+                <div class="modal-header">
+                    <h3>复习设置</h3>
+                    <button class="modal-close" onclick="closeModal('review')">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>复习对象</label>
+                        <div id="review-modal-title"> </div>
+                    </div>
+                    <div class="form-group">
+                        <label>复习层级</label>
+                        <select id="review-level">
+                            <option value="0">新词</option>
+                            <option value="1">记忆中</option>
+                            <option value="2">巩固中</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>当前复习间隔（天）</label>
+                        <input type="number" id="review-interval" min="1" max="365" placeholder="如：3">
+                    </div>
+                    <div class="form-group">
+                        <label>最大复习间隔（天）</label>
+                        <input type="number" id="review-max-interval" min="1" max="365" placeholder="如：90">
+                    </div>
+                    <div class="form-group">
+                        <label>复习范围（天）</label>
+                        <input type="number" id="review-range" min="1" max="365" placeholder="如：30">
+                    </div>
+                    <div class="form-group">
+                        <label>本次复习质量评分（0-5，5表示完美）</label>
+                        <select id="review-quality">
+                            <option value="">请选择</option>
+                            <option value="0">0 - 完全不会</option>
+                            <option value="1">1 - 勉强记忆</option>
+                            <option value="2">2 - 有点模糊</option>
+                            <option value="3">3 - 能回忆起来</option>
+                            <option value="4">4 - 很好</option>
+                            <option value="5">5 - 完美</option>
+                        </select>
+                    </div>
+                    <div class="review-stats">
+                        <div class="review-stat">
+                            <div class="review-stat-value" id="review-count">0</div>
+                            <div class="review-stat-label">复习次数</div>
+                        </div>
+                        <div class="review-stat">
+                            <div class="review-stat-value" id="review-average">0</div>
+                            <div class="review-stat-label">平均质量</div>
+                        </div>
+                        <div class="review-stat">
+                            <div class="review-stat-value" id="review-next">-</div>
+                            <div class="review-stat-label">下次复习</div>
+                        </div>
+                    </div>
+                    <div class="review-history" id="review-history"></div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="closeModal('review')">取消</button>
+                    <button class="btn btn-primary" onclick="saveReviewSettings()">确认</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast提示 -->
+        <div id="toast" class="toast"></div>
+
+        <!-- 图片查看器 -->
+        <div id="image-viewer" class="image-viewer">
+            <button class="image-viewer-close" onclick="closeImageViewer()">×</button>
+            <img id="viewer-image" src="" alt="查看图片">
+        </div>
+
+        <!-- PDF查看器 -->
+        <div id="pdf-viewer" class="pdf-viewer">
+            <div class="pdf-viewer-header">
+                <span id="pdf-viewer-title">PDF文件</span>
+                <button class="pdf-viewer-close" onclick="closePdfViewer()">×</button>
+            </div>
+            <div class="pdf-viewer-content">
+                <iframe id="pdf-iframe" src="" frameborder="0"></iframe>
+            </div>
+        </div>
+
+        <script src="app.js"></script>
+    </div>
+</body>
+</html>
